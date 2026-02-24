@@ -622,28 +622,83 @@ Before the PR is accepted, ensure:
    - Consider squashing commits if messy
    - Clear commit messages
 
-### 8.5 Module Owner Setup (New Modules)
-For new modules, you need:
+### 8.5 New Module Onboarding (CRITICAL — All Steps Required)
 
-1. **Azure Identity for CI:**
-   ```bash
-   # Create managed identity for CI
-   az identity create --name id-avm-ci-<module-name> --resource-group rg-avm-ci
-   ```
+Creating a new AVM module requires multiple coordinated steps across GitHub, Azure, and the repository. Missing any step will block CI, publishing, or review assignment. Use the `/avm.onboard` command for guided assistance.
 
-2. **OIDC Federated Credential:**
-   ```json
-   {
-     "name": "federatedIdentity",
-     "issuer": "https://token.actions.githubusercontent.com",
-     "subject": "repo:<your-username>/bicep-registry-modules:ref:refs/heads/<branch>",
-     "audiences": ["api://AzureADTokenExchange"]
-   }
-   ```
+#### 8.5.1 GitHub Team Creation
+```bash
+# Create the module owner team
+gh api --method POST orgs/Azure/teams \
+  -f name="avm-<type>-<path-with-dashes>-module-owners-bicep" \
+  -f description="AVM module owners for avm/<type>/<path>" \
+  -f privacy="closed"
 
-3. **Permissions:**
-   - Managed identity needs Contributor on test subscription
-   - Identity needs to be registered in `AZURE_CREDENTIALS` secret mapping
+# Add members as maintainers
+gh api --method PUT orgs/Azure/teams/<team-slug>/memberships/<username> -f role="maintainer"
+```
+
+**Naming convention**: `avm-res-app-agent-module-owners-bicep` (type + path segments joined by dashes)
+
+#### 8.5.2 Parent Team Assignment (Two-Step Approval)
+This is a **two-step process by design**:
+1. **You initiate**: Go to `https://github.com/orgs/Azure/teams/<team-slug>/edit` → set parent to `avm-technical-reviewers-bicep`
+2. **They approve**: A parent team maintainer must approve the request
+
+> **The API will return 403** — this is expected. The GitHub web UI creates a pending approval request.
+
+```bash
+# Verify after approval
+gh api orgs/Azure/teams/<team-slug> --jq '{name: .name, parent: .parent.slug}'
+```
+
+#### 8.5.3 CODEOWNERS Entry
+Add to `CODEOWNERS` file (alphabetical within type section):
+```
+/avm/<type>/<path>/    @Azure/avm-<type>-<path-with-dashes>-module-owners-bicep
+```
+
+#### 8.5.4 Issue Template Entry
+Add to `.github/ISSUE_TEMPLATE/avm_module_issue.yml` dropdown:
+```yaml
+- "AVM - avm/<type>/<path>"
+```
+
+#### 8.5.5 GitHub Workflow File
+Create `.github/workflows/avm.<type>.<path-with-dots>.yml` — see Section 4.8 for the full template. **Do NOT add custom path exclusions.**
+
+#### 8.5.6 Microsoft Artifact Registry (MAR) Record
+> **You cannot create this yourself.** The AVM core team creates the MAR record during PR review. The module **cannot be published to MCR** until this is done. They will notify you once it's available.
+
+#### 8.5.7 Azure Identity for Fork CI
+```bash
+# Create managed identity for CI
+az identity create --name id-avm-ci-<module-name> --resource-group rg-avm-ci
+```
+
+OIDC federated credential:
+```json
+{
+  "name": "federatedIdentity",
+  "issuer": "https://token.actions.githubusercontent.com",
+  "subject": "repo:<your-username>/bicep-registry-modules:ref:refs/heads/<branch>",
+  "audiences": ["api://AzureADTokenExchange"]
+}
+```
+
+Permissions: Managed identity needs Contributor on test subscription + registered in `AZURE_CREDENTIALS` secret.
+
+#### 8.5.8 Onboarding Summary
+
+| Step | Owner | Blocker If Missing |
+|------|-------|--------------------|
+| GitHub team creation | **You** | CODEOWNERS won't resolve |
+| Parent team assignment | **You + AVM Core Team** | Review routing broken |
+| CODEOWNERS entry | **You** | No auto-review assignment |
+| Issue template entry | **You** | Users can't file module issues |
+| Workflow file | **You** | CI won't trigger |
+| MAR record | **AVM Core Team** | Module won't publish to MCR |
+| Azure identity for fork CI | **You** | Can't validate deployments |
 
 ### 8.6 Local Development Setup (CRITICAL)
 Before making any changes, set up your local environment:

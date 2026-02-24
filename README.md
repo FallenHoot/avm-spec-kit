@@ -146,6 +146,7 @@ Start your AI assistant and use these commands:
 /avm.contribute  - Prepare for contributing (check issues, owners, guidelines)
 /avm.scan        - Scan repos for issues/PRs affecting your module
 /avm.dependencies - Check module dependencies for updates
+/avm.onboard     - Onboard a new module (team, CODEOWNERS, workflow, MAR)
 ```
 
 ## How It Works
@@ -190,6 +191,7 @@ Start your AI assistant and use these commands:
 | `/avm.contribute` | Prepare for contributing - reviews issues, identifies owners, checks guidelines |
 | `/avm.scan` | Scan AVM repos for issues/PRs affecting your module |
 | `/avm.dependencies` | Check module dependencies for updates and breaking changes |
+| `/avm.onboard` | Onboard a new module — GitHub team, CODEOWNERS, workflow, and registry setup |
 
 ### Example: Using `/avm.contribute`
 
